@@ -57,12 +57,13 @@ const extensionMap = {
   bash: "sh",
 };
 
-const TIMEOUT_MS = 15000; 
+const TIMEOUT_MS = 30000;
 
 function getCommand(lang, filePath) {
   const dir = path.dirname(filePath);
   const base = path.basename(filePath, path.extname(filePath));
-  const outPath = path.join(dir, base);
+  const exeExt = process.platform === "win32" ? ".exe" : "";
+  const outPath = path.join(dir, base + exeExt);
 
   switch (lang) {
     case "python":

@@ -1,32 +1,51 @@
 import React, { useState } from "react";
 import Editor from "@monaco-editor/react";
-import {
-  Show,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-  RedirectToSignIn,
-} from "@clerk/react";
 import "./App.css";
 import axios from "axios";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+function detectLanguage(code) {
+  if (!code || !code.trim()) return "javascript";
+  const c = code;
+  if (/#include\s*<(iostream|vector|string|algorithm|bits\/stdc\+\+\.h)>|\bstd::|\bcout\s*<<|\bcin\s*>>/.test(c)) {
+    return "cpp";
+  }
+  if (/#include\s*<(stdio\.h|stdlib\.h|string\.h)>|\bprintf\s*\(|\bscanf\s*\(/.test(c)) {
+    return "c";
+  }
+  if (/\bpublic\s+class\b|\bSystem\.out\.print|\bpublic\s+static\s+void\s+main\b/.test(c)) {
+    return "java";
+  }
+  if (/^\s*(def |class |from .+ import |import )|:\s*$|print\s*\(|elif\b/m.test(c) && !/[{};]/.test(c)) {
+    return "python";
+  }
+  return "javascript";
+}
 
 function App() {
   const [code, setCode] = useState("");
   const [correctedCode, setCorrectedCode] = useState("");
   const [downloadText, setDownloadText] = useState("");
   const [loading, setLoading] = useState(false);
-  const [purpose,setpurpose]=useState("Analyze Code");
-  const [language, setLanguage] = useState("javascript");
+  const [purpose, setpurpose] = useState("Analyze Code");
+  const [language, setLanguage] = useState("auto");
+  const [fontSize, setFontSize] = useState(14);
+  const activeLanguage =
+    language === "auto" ? detectLanguage(code) : language;
   const handleAnalyzeCode = async () => {
+    if (!code.trim()) {
+      alert("Please enter some code first.");
+      return;
+    }
     setLoading(true);
     setCorrectedCode("");
     setDownloadText("");
     try {
-      setpurpose("analyze");
+      setpurpose("Analysis Result");
       const response = await axios.post(`${API_URL}/issue`, {
         code,
+        language: activeLanguage,
       });
       setCorrectedCode(response.data);
       setDownloadText(response.data);
@@ -34,6 +53,31 @@ function App() {
       console.error("Code analysis request failed:", error);
       const message = error.response?.data?.error || error.message;
       setCorrectedCode(`Could not reach the analysis service: ${message}`);
+      setDownloadText("");
+    }
+    setLoading(false);
+  };
+
+  const handleOptimizeCode = async () => {
+    if (!code.trim()) {
+      alert("Please enter some code first.");
+      return;
+    }
+    setLoading(true);
+    setCorrectedCode("");
+    setDownloadText("");
+    try {
+      setpurpose("Optimized Code");
+      const response = await axios.post(`${API_URL}/optimize`, {
+        code,
+        language: activeLanguage,
+      });
+      setCorrectedCode(response.data);
+      setDownloadText(response.data);
+    } catch (error) {
+      console.error("Code optimization request failed:", error);
+      const message = error.response?.data?.error || error.message;
+      setCorrectedCode(`Could not reach the optimization service: ${message}`);
       setDownloadText("");
     }
     setLoading(false);
@@ -64,7 +108,7 @@ function App() {
       setCorrectedCode("");
       const response = await axios.post(`${API_URL}/run`, {
         code,
-        language,
+        language: activeLanguage,
       });
       console.log(response);
       setCorrectedCode(response.data);
@@ -91,7 +135,9 @@ function App() {
               className="language-selector"
               value={language}
               onChange={handleLanguageChange}
+              aria-label="Language"
             >
+              <option value="auto">Auto Detect</option>
               <option value="javascript">JavaScript</option>
               <option value="python">Python</option>
               <option value="java">Java</option>
@@ -101,15 +147,6 @@ function App() {
             <button className="navbar-button" onClick={handleRunCode}>
               Run Code
             </button>
-            <div className="navbar-signin">
-              <Show when="signed-out">
-                <SignInButton mode="modal" />
-                <SignUpButton mode="modal" />
-              </Show>
-              <Show when="signed-in">
-                <UserButton />
-              </Show>
-            </div>
           </div>
         </nav>
         
@@ -119,17 +156,53 @@ function App() {
           </p>
           <div className="code-container">
             <div className="code-editor">
-              <label className="label">Your Code</label>
+              <div className="editor-header">
+                <label className="label">
+                  Your Code{" "}
+                  {language === "auto" && (
+                    <span className="detected-badge">
+                      Auto: {activeLanguage}
+                    </span>
+                  )}
+                </label>
+                <div className="editor-toolbar">
+                  <button
+                    type="button"
+                    className="toolbar-btn"
+                    onClick={() => setFontSize((s) => Math.max(11, s - 1))}
+                    title="Decrease Font Size"
+                  >
+                    A-
+                  </button>
+                  <button
+                    type="button"
+                    className="toolbar-btn"
+                    onClick={() => setFontSize((s) => Math.min(24, s + 1))}
+                    title="Increase Font Size"
+                  >
+                    A+
+                  </button>
+                </div>
+              </div>
               <Editor
-                height="800px"
-                defaultLanguage={language}
-                language={language}
+                height="600px"
+                language={activeLanguage}
                 value={code}
                 onChange={(value) => setCode(value || "")}
                 theme="vs-light"
                 options={{
-                  minimap: { enabled: false },
-                  fontSize: 14,
+                  minimap: { enabled: true },
+                  fontSize,
+                  automaticLayout: true,
+                  bracketPairColorization: { enabled: true },
+                  autoClosingBrackets: "always",
+                  autoClosingQuotes: "always",
+                  suggestOnTriggerCharacters: true,
+                  scrollBeyondLastLine: false,
+                  smoothScrolling: true,
+                  cursorBlinking: "smooth",
+                  tabSize: 2,
+                  padding: { top: 12 },
                 }}
               />
             </div>
@@ -147,22 +220,18 @@ function App() {
             <button className="analyze-button" onClick={handleAnalyzeCode}>
               Analyze Code
             </button>
+            <button className="optimize-button" onClick={handleOptimizeCode}>
+              Optimize Code
+            </button>
             <button
-              className="analyze-button"
+              className="download-button"
               onClick={handleDownloadIssues}
               disabled={!downloadText}
-              style={{ marginLeft: "10px" }}
             >
-              Download Issues
+              Download Report
             </button>
           </div>
 
-         <Show when="signed-out">
-          <div style={{ textAlign: "center", marginTop: "50px", color: "var(--text)" }}>
-            <h2>Welcome to Code Analyzer</h2>
-            <p>Please sign in or sign up to analyze and run your code.</p>
-          </div>
-        </Show>
       </div>
     </>
   );
