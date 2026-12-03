@@ -31,7 +31,9 @@ function App() {
       setCorrectedCode(response.data);
       setDownloadText(response.data);
     } catch (error) {
-      setCorrectedCode("An error occurred while analyzing the code.");
+      console.error("Code analysis request failed:", error);
+      const message = error.response?.data?.error || error.message;
+      setCorrectedCode(`Could not reach the analysis service: ${message}`);
       setDownloadText("");
     }
     setLoading(false);
