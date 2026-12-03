@@ -10,6 +10,8 @@ import {
 import "./App.css";
 import axios from "axios";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 function App() {
   const [code, setCode] = useState("");
   const [correctedCode, setCorrectedCode] = useState("");
@@ -23,7 +25,7 @@ function App() {
     setDownloadText("");
     try {
       setpurpose("analyze");
-      const response = await axios.post("http://localhost:3000/issue", {
+      const response = await axios.post(`${API_URL}/issue`, {
         code,
       });
       setCorrectedCode(response.data);
@@ -58,7 +60,7 @@ function App() {
       setpurpose("output");
       setLoading(true);
       setCorrectedCode("");
-      const response = await axios.post("http://localhost:3000/run", {
+      const response = await axios.post(`${API_URL}/run`, {
         code,
         language,
       });
